@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ImgHTMLAttributes } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Instagram, Menu, Minus, Plus, ShoppingBag, X } from "lucide-react";
 
 type Product = {
@@ -25,6 +25,37 @@ const storyBeats = [
   { eyebrow: "02 / KEEP IT EASY", title: "Less effort. More you.", copy: "Thoughtful everyday pieces belong in the repeat rotation. Comfortable, uncomplicated and entirely your own.", image: "/images/white-tee.webp", alt: "Kralice white cotton tee" },
   { eyebrow: "03 / STEP OUT", title: "Take your own space.", copy: "From slow days to full days, build a wardrobe and a routine that move at your pace.", image: "/images/red-joggers.webp", alt: "Kralice red joggers" }
 ];
+
+
+const productImageCache = new Map<string, Promise<string>>();
+
+function loadProductImage(src: string): Promise<string> {
+  if (!productImageCache.has(src)) {
+    const request = fetch(src + ".b64.txt", { cache: "force-cache" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Image asset unavailable: ${src} (${response.status})`);
+        const encoded = (await response.text()).trim();
+        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error(`Invalid image asset encoding: ${src}`);
+        return `data:image/webp;base64,${encoded}`;
+      });
+    productImageCache.set(src, request);
+  }
+  return productImageCache.get(src)!;
+}
+
+type ProductImageProps = ImgHTMLAttributes<HTMLImageElement> & { src: string };
+
+function ProductImage({ src, ...props }: ProductImageProps) {
+  const [resolvedSrc, setResolvedSrc] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    loadProductImage(src)
+      .then((uri) => { if (active) setResolvedSrc(uri); })
+      .catch((error) => console.error(error));
+    return () => { active = false; };
+  }, [src]);
+  return <ProductImage {...props} src={resolvedSrc} />;
+}
 
 export default function Home() {
   const [bag, setBag] = useState<Record<string, number>>({});
@@ -116,7 +147,7 @@ export default function Home() {
           <div className="hero-index"><span>01</span><i /><span>THE KRALICE WORLD</span></div>
         </div>
         <div className="hero-visual">
-          <div className="hero-image-frame"><img src="/images/self-care.webp" alt="Kralice curated self-care collection" /></div>
+          <div className="hero-image-frame"><ProductImage src="/images/self-care.webp" alt="Kralice curated self-care collection" /></div>
           <div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
           <div className="hero-sticker"><span>YOUR</span><strong>OWN</strong><span>RHYTHM</span><i>✳</i></div>
           <div className="hero-caption"><span>THE SELF-CARE EDIT</span><span>01 — 05</span></div>
@@ -135,7 +166,7 @@ export default function Home() {
 
       <section className="story-section" aria-label="The Kralice story">
         <div className="story-left"><div className="story-sticky"><div className="story-image-wrap">
-          {storyBeats.map((beat, index) => <img key={beat.image} className={activeStory === index ? "story-image active" : "story-image"} src={beat.image} alt={beat.alt} />)}
+          {storyBeats.map((beat, index) => <ProductImage key={beat.image} className={activeStory === index ? "story-image active" : "story-image"} src={beat.image} alt={beat.alt} />)}
           <div className="story-image-index">0{activeStory + 1}<span> / 03</span></div>
         </div><div className="story-progress">{storyBeats.map((beat, index) => <span key={beat.eyebrow} className={activeStory === index ? "active" : ""} />)}</div></div></div>
         <div className="story-right"><div className="story-heading"><span className="section-label light-section-label">THE KRALICE PHILOSOPHY</span><span className="intro-number">[ 02 — THE FEELING ]</span></div>
@@ -148,7 +179,7 @@ export default function Home() {
       <section className="selfcare-section" id="self-care">
         <div className="section-heading reveal"><div><span className="section-label">THE FIRST THING FIRST</span><h2>Your time.<br /><em>Your ritual.</em></h2></div><p>Little rituals can change the tone of a whole day. Explore the Kralice self-care edit — curated beauty, made for your everyday.</p></div>
         <div className="selfcare-feature reveal">
-          <div className="selfcare-photo"><img src="/images/self-care.webp" alt="Kralice self-care products" /><span className="photo-stamp">THE<br />SELF-CARE<br />EDIT <b>✳</b></span></div>
+          <div className="selfcare-photo"><ProductImage src="/images/self-care.webp" alt="Kralice self-care products" /><span className="photo-stamp">THE<br />SELF-CARE<br />EDIT <b>✳</b></span></div>
           <div className="selfcare-info"><span className="product-number">KR / 001 — BEAUTY & SELF-CARE</span><h3>The Self-Care<br /><em>Edit</em></h3><p>A considered collection of beauty essentials for the girlies. Pick your moment, make it yours, and take the day at your own pace.</p>
             <div className="selfcare-tags"><span>CURATED BEAUTY</span><span>EVERYDAY RITUALS</span></div>
             <div className="selfcare-actions"><button className="button button-dark" onClick={() => setSelectedProduct(products[0])}>DISCOVER THE EDIT <ArrowUpRight size={15} /></button><a className="text-link dark-link" href="mailto:hello@kralice.com?subject=Kralice%20Self-Care%20Enquiry">ASK US A QUESTION <ArrowRight size={14} /></a></div>
@@ -165,7 +196,7 @@ export default function Home() {
         </div>
         <div className="product-grid">{products.slice(1).map((product, index) => <article className={"product-card reveal product-card-" + (index + 1)} key={product.id}>
           <button className="product-image-button" onClick={() => setSelectedProduct(product)} aria-label={"View " + product.name}>
-            <div className="product-image"><img src={product.image} alt={product.name} /></div><span className="product-plus"><Plus size={18} /></span><span className="product-coming">COMING SOON</span>
+            <div className="product-image"><ProductImage src={product.image} alt={product.name} /></div><span className="product-plus"><Plus size={18} /></span><span className="product-coming">COMING SOON</span>
           </button>
           <div className="product-meta"><div><span className="product-category">{product.category}</span><h3>{product.name}</h3></div><button className="product-arrow" onClick={() => setSelectedProduct(product)} aria-label={"View " + product.name}><ArrowUpRight size={19} /></button></div>
         </article>)}</div>
@@ -176,11 +207,11 @@ export default function Home() {
         <div className="lookbook-top reveal"><span className="section-label light-section-label">A LITTLE LOOK AHEAD</span><span className="intro-number">[ 03 — THE MOODBOARD ]</span></div>
         <h2 className="lookbook-title reveal">Made for<br /><em>your kind of day.</em></h2>
         <div className="lookbook-grid">
-          <div className="lookbook-cell lookbook-cell-one reveal"><img src="/images/black-tee.webp" alt="Kralice black cotton tee" /><span>01 / THE DAILY TEE</span></div>
-          <div className="lookbook-cell lookbook-cell-two reveal"><img src="/images/black-joggers.webp" alt="Kralice black joggers" /><span>02 / OFF-DUTY HOURS</span></div>
+          <div className="lookbook-cell lookbook-cell-one reveal"><ProductImage src="/images/black-tee.webp" alt="Kralice black cotton tee" /><span>01 / THE DAILY TEE</span></div>
+          <div className="lookbook-cell lookbook-cell-two reveal"><ProductImage src="/images/black-joggers.webp" alt="Kralice black joggers" /><span>02 / OFF-DUTY HOURS</span></div>
           <div className="lookbook-note reveal"><span>THE KRALICE WAY</span><p>Beauty for your rituals.<br />Clothing for your real life.<br /><em>Always, on your terms.</em></p><span className="note-star">✳</span></div>
-          <div className="lookbook-cell lookbook-cell-three reveal"><img src="/images/white-tee.webp" alt="Kralice white cotton tee" /><span>03 / BACK TO BASICS</span></div>
-          <div className="lookbook-cell lookbook-cell-four reveal"><img src="/images/red-joggers.webp" alt="Kralice red joggers" /><span>04 / A LITTLE COLOUR</span></div>
+          <div className="lookbook-cell lookbook-cell-three reveal"><ProductImage src="/images/white-tee.webp" alt="Kralice white cotton tee" /><span>03 / BACK TO BASICS</span></div>
+          <div className="lookbook-cell lookbook-cell-four reveal"><ProductImage src="/images/red-joggers.webp" alt="Kralice red joggers" /><span>04 / A LITTLE COLOUR</span></div>
         </div>
       </section>
 
@@ -201,13 +232,13 @@ export default function Home() {
       {bagOpen && <div className="drawer-backdrop" onClick={() => setBagOpen(false)}><aside className="bag-drawer" onClick={(event) => event.stopPropagation()}>
         <div className="drawer-head"><div><span className="section-label">YOUR SELECTION</span><h2>Your bag <em>({bagCount})</em></h2></div><button className="icon-button" onClick={() => setBagOpen(false)} aria-label="Close bag"><X /></button></div>
         {bagItems.length === 0 ? <div className="empty-bag"><span className="empty-star">✳</span><h3>A little room<br /><em>for something good.</em></h3><p>Your bag is waiting for its first pick.</p><button className="button button-dark" onClick={() => { setBagOpen(false); document.getElementById("self-care")?.scrollIntoView({ behavior: "smooth" }); }}>EXPLORE THE EDIT <ArrowRight size={15} /></button></div> :
-          <><div className="bag-list">{bagItems.map((item) => <div className="bag-item" key={item.id}><img src={item.image} alt={item.name} /><div className="bag-item-info"><span>{item.category}</span><strong>{item.name}</strong><div className="quantity-control"><button onClick={() => adjustBag(item.id, -1)} aria-label="Remove one"><Minus size={13} /></button><b>{item.qty}</b><button onClick={() => adjustBag(item.id, 1)} aria-label="Add one"><Plus size={13} /></button></div></div><button className="remove-item" onClick={() => setBag((current) => { const next = { ...current }; delete next[item.id]; return next; })}>REMOVE</button></div>)}</div>
+          <><div className="bag-list">{bagItems.map((item) => <div className="bag-item" key={item.id}><ProductImage src={item.image} alt={item.name} /><div className="bag-item-info"><span>{item.category}</span><strong>{item.name}</strong><div className="quantity-control"><button onClick={() => adjustBag(item.id, -1)} aria-label="Remove one"><Minus size={13} /></button><b>{item.qty}</b><button onClick={() => adjustBag(item.id, 1)} aria-label="Add one"><Plus size={13} /></button></div></div><button className="remove-item" onClick={() => setBag((current) => { const next = { ...current }; delete next[item.id]; return next; })}>REMOVE</button></div>)}</div>
           <div className="bag-summary"><p>Pricing and availability are confirmed by the Kralice team.</p><a className="button button-dark full-button" href={bagEnquiryLink()}>ENQUIRE ABOUT YOUR SELECTION <ArrowUpRight size={15} /></a></div></>}
       </aside></div>}
 
       {selectedProduct && <div className="product-modal-backdrop" onClick={() => setSelectedProduct(null)}><div className="product-modal" onClick={(event) => event.stopPropagation()}>
         <button className="modal-close icon-button" onClick={() => setSelectedProduct(null)} aria-label="Close product details"><X /></button>
-        <div className="modal-image"><img src={selectedProduct.image} alt={selectedProduct.name} /></div>
+        <div className="modal-image"><ProductImage src={selectedProduct.image} alt={selectedProduct.name} /></div>
         <div className="modal-info"><span className="product-number">KR / PRODUCT NOTE</span><span className="product-category">{selectedProduct.category}</span><h2>{selectedProduct.name}</h2><p>{selectedProduct.description}</p>
           {selectedProduct.status === "available" ? <><span className="modal-status available-status"><i /> AVAILABLE TO ENQUIRE</span><button className="button button-dark full-button" onClick={() => addToBag(selectedProduct)}>ADD TO BAG <Plus size={15} /></button></> :
             <><span className="modal-status"><i /> CLOTHING DROP — COMING SOON</span><a className="button button-dark full-button" href={enquiryLink(selectedProduct)}>REQUEST A DROP UPDATE <ArrowUpRight size={15} /></a></>}
