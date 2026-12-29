@@ -54,7 +54,7 @@ function ProductImage({ src, ...props }: ProductImageProps) {
       .catch((error) => console.error(error));
     return () => { active = false; };
   }, [src]);
-  return <ProductImage {...props} src={resolvedSrc} />;
+  return <img {...props} src={resolvedSrc} />;
 }
 
 export default function Home() {
