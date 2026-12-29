@@ -29,9 +29,11 @@ const storyBeats = [
 
 const productImageCache = new Map<string, Promise<string>>();
 
+const PRODUCT_IMAGE_VERSION = "20261229-clean-assets-v2";
+
 function loadProductImage(src: string): Promise<string> {
   if (!productImageCache.has(src)) {
-    const request = fetch(src + ".b64.txt", { cache: "force-cache" })
+    const request = fetch(`${src}.b64.txt?v=${PRODUCT_IMAGE_VERSION}`, { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Image asset unavailable: ${src} (${response.status})`);
         const encoded = (await response.text()).trim();
